@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>无猜扫雷</title>
+    <style>
+        :root {
+            --bg-color: #f0f0f0;
+            --menu-bg: white;
+            --menu-shadow: rgba(0,0,0,0.12);
+            --border-color: #333;
+            --grid-color: #999;
+            --revealed-bg: #e0e0e0;
+            --unrevealed-bg: #ffffff;
+            --highlight-color: #f90;
+            --button-bg: #4CAF50;
+            --button-hover: #45a049;
+            --number-colors: #0000FF,#008000,#FF0000,#000080,#800000,#008080,#000000,#808080;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #1a1a1a;
+            --menu-bg: #2d2d2d;
+            --menu-shadow: rgba(0,0,0,0.3);
+            --border-color: #666;
+            --grid-color: #444;
+            --revealed-bg: #3d3d3d;
+            --unrevealed-bg: #2d2d2d;
+            --highlight-color: #ff9d00;
+            --button-bg: #2e7d32;
+            --button-hover: #1b5e20;
+            --number-colors: #64b5f6,#81c784,#e57373,#7986cb,#ba68c8,#4db6ac,#ffffff,#bdbdbd;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+        #menuContainer {
+            background: var(--menu-bg);
+            padding: 30px 40px 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 2px 16px var(--menu-shadow);
+            width: 520px;
+        }
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .mode-button {
+            padding: 18px 0;
+            font-size: 20px;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+        .mode-button.selected {
+            outline: 3px solid #FFD700;
+            box-shadow: 0 0 8px rgba(255, 215, 0, 0.6);
+            filter: brightness(90%);
+        }
+        .mode-easy { background-color: #4CAF50; }
+        .mode-normal { background-color: #2196F3; }
+        .mode-hard { background-color: #FF9800; }
+        .mode-expert { background-color: #F44336; }
+        .mode-hell { background-color: #9C27B0; }
+        .mode-custom { background-color: #607D8B; }
+        .slider-group {
+            margin-bottom: 18px;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 16px;
+        }
+        .slider {
+            width: 100%;
+            height: 24px;
+        }
+        .start-btn {
+            width: 100%;
+            margin-top: 18px;
+            font-size: 20px;
+            background: #4CAF50;
+        }
+        #gameContainer {
+            display: none;
+            background: var(--menu-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px var(--menu-shadow);
+            position: relative;
+            max-width: 90vw;
+            max-height: 90vh;
+        }
+        .status {
+            font-size: 20px;
+            margin: 18px 0 12px 0;
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            align-items: center;
+            width: 100%;
+            gap: 10px;
+        }
+        
+        .status-left {
+            text-align: left;
+        }
+        
+        .status-center {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .status-right {
+            text-align: right;
+        }
+        .top-controls {
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .bottom-controls {
+            margin-top: 18px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--button-bg);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button:hover {
+            background-color: var(--button-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        canvas {
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            background-color: var(--unrevealed-bg);
+            cursor: pointer;
+        }
+        
+        /* 小窗模式样式 */
+        .windowed-mode {
+            max-width: 1200px;
+            max-height: 800px;
+            overflow: hidden;
+            position: relative;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-color);
+        }
+        
+        .canvas-container {
+            overflow: auto;
+            position: relative;
+            transform-origin: 0 0;
+            transition: transform 0.2s ease;
+        }
+        
+        .canvas-container.dragging {
+            cursor: grabbing;
+        }
+        
+        .mode-toggle {
+            background: var(--revealed-bg);
+            border: 2px solid var(--button-bg);
+            color: var(--button-bg);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .mode-toggle:hover {
+            background: var(--button-bg);
+            color: white;
+        }
+        
+        .mode-toggle.active {
+            background: var(--button-bg);
+            color: white;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            z-index: 10;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        /* 隐藏缩放控制按钮，保持简约 */
+        .windowed-mode .zoom-controls {
+            display: none;
+        }
+        
+        .zoom-btn {
+            background: var(--button-bg);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .zoom-btn:hover {
+            background: var(--button-hover);
+        }
+        #resultTip {
+            display: none;
+            position: absolute;
+            left: 0; right: 0; top: 0; bottom: 0;
+            margin: auto;
+            width: 360px;
+            min-height: 180px;
+            background: var(--menu-bg);
+            border: 2px solid var(--highlight-color);
+            border-radius: 10px;
+            box-shadow: 0 4px 24px var(--menu-shadow);
+            z-index: 99;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="menuContainer">
+        <h2 style="text-align: center; margin-bottom: 24px; font-size: 28px; font-weight: bold;">选择游戏模式</h2>
+        <div class="mode-grid">
+            <button class="mode-button mode-easy easy" onclick="selectMode('easy')">简单</button>
+            <button class="mode-button mode-normal normal" onclick="selectMode('normal')">普通</button>
+            <button class="mode-button mode-hard hard" onclick="selectMode('hard')">困难</button>
+            <button class="mode-button mode-expert expert" onclick="selectMode('expert')">专家</button>
+            <button class="mode-button mode-hell hell" onclick="selectMode('hell')">地狱</button>
+            <button class="mode-button mode-custom custom" onclick="selectMode('custom')">自定义</button>
+        </div>
+        <div class="slider-group">
+            <div class="slider-label">
+                <span>行数:</span>
+                <span id="heightValue">9</span>
+            </div>
+            <input type="range" min="9" max="50" value="9" class="slider" id="heightSlider" aria-label="行数滑块">
+        </div>
+        <div class="slider-group">
+            <div class="slider-label">
+                <span>列数:</span>
+                <span id="widthValue">9</span>
+            </div>
+            <input type="range" min="9" max="50" value="9" class="slider" id="widthSlider" aria-label="列数滑块">
+        </div>
+        <div class="slider-group">
+            <div class="slider-label">
+                <span>雷数:</span>
+                <span id="minesValue">10</span>
+            </div>
+            <input type="range" min="1" max="1250" value="10" class="slider" id="minesSlider" aria-label="雷数滑块">
+        </div>
+        <div style="display: flex; gap: 16px; margin-top: 18px;">
+            <button class="start-btn" style="flex:1;" onclick="setGameTypeAndStart('timer')">计时模式</button>
+            <button class="start-btn" style="flex:1; background:#FF9800;" onclick="setGameTypeAndStart('score')">计分模式</button>
+        </div>
+        <div style="display: flex; gap: 16px; margin-top: 10px; align-items: center;">
+            <button id="soundToggleMenu" onclick="toggleSoundMenu()" style="padding: 12px; font-size: 18px; background: #9C27B0; min-width: 60px;">🔊</button>
+            <button class="help-btn" onclick="showHelp()" style="flex: 1; background: #FF9800;">游戏帮助</button>
+            <button id="themeToggleMenu" onclick="toggleThemeMenu()" style="padding: 12px; font-size: 18px; background: #607D8B; min-width: 60px;">🌙</button>
+        </div>
+        <button class="history-btn" onclick="showHistory()" style="width: 100%; margin-top: 10px; background: #2196F3;">历史记录</button>
+    </div>
+
+    <div id="gameContainer" style="position:relative;">
+        <div id="resultTip"></div>
+        <div class="status">
+            <div class="status-left">
+                <span>剩余地雷: <span id="mines">0</span></span>
+            </div>
+            <div class="status-center">
+                <span id="timerBox">用时: <span id="timer" style="display:inline-block;min-width:60px;font-family:monospace;">00.00</span>秒</span>
+                <span id="scoreBox" style="display:none;">得分: <span id="score">0</span></span>
+            </div>
+            <div class="status-right">
+                <span id="lifeBox">生命值: <span id="life">0</span></span>
+            </div>
+        </div>
+        <div class="top-controls">
+            <button onclick="backToMenu()">返回菜单</button>
+            <div class="toggle-switch" style="width:200px;height:36px;position:relative;background:var(--revealed-bg);border-radius:18px;overflow:hidden;box-shadow:inset 0 0 4px rgba(0,0,0,0.2);">
+                <div id="toggleSlider" style="position:absolute;width:50%;height:100%;background:var(--button-bg);border-radius:18px;transition:all 0.3s ease;left:0;"></div>
+                <div style="display:flex;position:relative;z-index:1;height:100%;">
+                    <div id="digOption" onclick="setTouchMode('dig')" style="flex:1;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;cursor:pointer;font-size:14px;">🔨 挖开</div>
+                    <div id="flagOption" onclick="setTouchMode('flag')" style="flex:1;display:flex;align-items:center;justify-content:center;color:black;font-weight:bold;cursor:pointer;font-size:14px;">🚩 标记</div>
+                </div>
+            </div>
+            <button onclick="resetGame()">重新开始</button>
+        </div>
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+        <div class="zoom-controls" id="zoomControls">
+            <button class="zoom-btn" onclick="zoomIn()">+</button>
+            <button class="zoom-btn" onclick="resetZoom()">⌂</button>
+            <button class="zoom-btn" onclick="zoomOut()">-</button>
+        </div>
+        <div class="bottom-controls" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <button id="soundToggle" onclick="toggleSound()" style="padding: 8px 12px; font-size: 14px; margin-right: 10px;">🔊</button>
+            <div class="toggle-switch" style="width:200px;height:36px;position:relative;background:var(--revealed-bg);border-radius:18px;overflow:hidden;box-shadow:inset 0 0 4px rgba(0,0,0,0.2);">
+                <div id="modeToggleSlider" style="position:absolute;width:50%;height:100%;background:var(--button-bg);border-radius:18px;transition:all 0.3s ease;left:0;"></div>
+                <div style="display:flex;position:relative;z-index:1;height:100%;">
+                    <div id="fullscreenOption" onclick="setDisplayMode(false)" style="flex:1;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;cursor:pointer;font-size:14px;">🖥️ 全屏</div>
+                    <div id="windowedOption" onclick="setDisplayMode(true)" style="flex:1;display:flex;align-items:center;justify-content:center;color:black;font-weight:bold;cursor:pointer;font-size:14px;">🔍 小窗</div>
+                </div>
+            </div>
+            <button id="themeToggle" onclick="toggleTheme()" style="padding: 8px 12px; font-size: 14px; margin-left: 10px;">🌙</button>
+        </div>
+    </div>
+
+    <div id="historyContainer" style="display: none; background: var(--menu-bg); padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px var(--menu-shadow); width: 520px;">
+        <h2 style="text-align: center; margin-bottom: 20px;">历史记录</h2>
+        <div id="historyList" style="max-height: 400px; overflow-y: auto;"></div>
+        <button onclick="backToMenu()" style="width: 100%; margin-top: 20px;">返回菜单</button>
+    </div>
+
+    <div id="helpContainer" style="display: none; background: var(--menu-bg); padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px var(--menu-shadow); width: 520px;">
+        <h2 style="text-align: center; margin-bottom: 20px;">游戏帮助</h2>
+        <div style="max-height: 400px; overflow-y: auto; line-height: 1.6;">
+            <h3 style="margin: 15px 0 10px 0;">基本规则</h3>
+            <p>扫雷是一个经典的益智游戏，目标是在不触雷的情况下找出所有地雷的位置。</p>
+            
+            <h3 style="margin: 15px 0 10px 0;">操作方式</h3>
+            <ul style="list-style-type: none; padding-left: 0;">
+                <li>🖱️ 左键点击：插旗/取消插旗</li>
+                <li>🖱️ 右键点击：翻开格子</li>
+                <li>🎯 点击数字：当周围旗子数量等于数字时，自动翻开周围格子</li>
+            </ul>
+
+            <h3 style="margin: 15px 0 10px 0;">游戏模式</h3>
+            <ul style="list-style-type: none; padding-left: 0;">
+                <li>🎮 简单：9x9 格子，10个地雷</li>
+                <li>🎮 普通：16x16 格子，40个地雷</li>
+                <li>🎮 困难：16x30 格子，99个地雷</li>
+                <li>🎮 专家：24x24 格子，120个地雷</li>
+                <li>🎮 地狱：30x30 格子，200个地雷</li>
+                <li>🎮 自定义：可自定义格子大小和地雷数量</li>
+            </ul>
+
+            <h3 style="margin: 15px 0 10px 0;">游戏特性</h3>
+            <ul style="list-style-type: none; padding-left: 0;">
+                <li>🚩 无猜开局：第一次点击不会踩雷</li>
+                <li>🎯 智能提示：自动高亮可点击区域</li>
+                <li>🎵 游戏音效：点击、插旗、胜利和失败音效</li>
+                <li>⏱️ 计时功能：记录游戏用时</li>
+                <li>📊 历史记录：保存最佳成绩</li>
+                <li>🌓 主题切换：支持明暗两种主题</li>
+            </ul>
+
+            <h3 style="margin: 15px 0 10px 0;">游戏技巧</h3>
+            <ol style="padding-left: 20px;">
+                <li>从角落开始，因为角落格子周围只有3个格子</li>
+                <li>优先处理数字1，因为周围只有一个地雷</li>
+                <li>使用旗子标记确定的地雷位置</li>
+                <li>注意观察数字之间的关系</li>
+                <li>合理使用快捷操作功能</li>
+            </ol>
+        </div>
+        <button onclick="backToMenu()" style="width: 100%; margin-top: 20px;">返回菜单</button>
+    </div>
+
+    <script>
+        // 预设模式参数
+        const gameModes = {
+            easy: { width: 9, height: 9, mines: 10 },
+            normal: { width: 16, height: 16, mines: 40 },
+            hard: { width: 30, height: 16, mines: 99 },
+            expert: { width: 24, height: 24, mines: 120 },
+            hell: { width: 30, height: 30, mines: 200 }
+        };
+        let selectedMode = 'easy';
+        let boardWidth = 9, boardHeight = 9, totalMines = 10;
+        let board = [], revealed = [], flags = [];
+        let isFirstClick = true, gameOver = false;
+        let touchMode = 'dig'; // 触摸模式：'dig' 或 'flag'
+
+        function setTouchMode(mode) {
+            touchMode = mode;
+            const slider = document.getElementById('toggleSlider');
+            const digOption = document.getElementById('digOption');
+            const flagOption = document.getElementById('flagOption');
+            
+            if (mode === 'dig') {
+                slider.style.left = '0';
+                digOption.style.color = 'white';
+                flagOption.style.color = 'black';
+            } else {
+                slider.style.left = '50%';
+                digOption.style.color = 'black';
+                flagOption.style.color = 'white';
+            }
+        }
+        let startTime = 0, timerInterval = null;
+        let canvas, ctx;
+        const gridSize = 30;
+        let highlightCells = [];
+        let isPaused = false;
+        let isSoundEnabled = true;
+        let pauseStartTime = 0;
+        let totalPausedTime = 0;
+        let currentTheme = 'light';
+        
+        // 小窗模式相关变量
+        let isWindowedMode = false;
+        let currentZoom = 1;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let scrollStartX = 0;
+        let scrollStartY = 0;
+        let lastTouchDistance = 0;
+        let lastTouchCenterX = 0;
+        let lastTouchCenterY = 0;
+        // 先从localStorage加载历史记录
+        (function(){
+            try {
+                let local = localStorage.getItem('minesweeperHistory');
+                if (local && local.trim()) {
+                    let parsed = JSON.parse(local);
+                    // 验证数据结构
+                    if (parsed && typeof parsed === 'object') {
+                        window.gameHistory = parsed;
+                        
+                        // 兼容旧版数据，确保每个模式都有lastTimer和lastScore字段
+                        const modeList = ['easy', 'normal', 'hard', 'expert', 'hell', 'custom'];
+                        for (let mode of modeList) {
+                            if (window.gameHistory[mode]) {
+                                // 检查是否是旧的数组格式（如简单模式可能使用的格式）
+                                if (Array.isArray(window.gameHistory[mode])) {
+                                    // 转换旧格式到新格式
+                                    const oldData = window.gameHistory[mode];
+                                    window.gameHistory[mode] = {
+                                        timer: [],
+                                        score: [],
+                                        lastTimer: null,
+                                        lastScore: null
+                                    };
+                                    // 从旧数据中提取最近的胜利记录
+                                    const winRecords = oldData.filter(record => record.result === 'win');
+                                    if (winRecords.length > 0) {
+                                        // 提取所有胜利时间并排序
+                                        const times = winRecords.map(record => record.time).sort((a, b) => a - b);
+                                        window.gameHistory[mode].timer = times.slice(0, 10); // 只保留前10个最佳记录
+                                    }
+                                    // 设置最近记录为最新的一条记录
+                                    if (oldData.length > 0) {
+                                        const latestRecord = oldData[oldData.length - 1];
+                                        window.gameHistory[mode].lastTimer = latestRecord.time;
+                                    }
+                                } else {
+                                    // 如果没有timer/score数组，则初始化为空数组
+                                    if (!window.gameHistory[mode].timer) window.gameHistory[mode].timer = [];
+                                    if (!window.gameHistory[mode].score) window.gameHistory[mode].score = [];
+                                    
+                                    // 如果没有lastTimer/lastScore字段，则初始化为null
+                                    if (window.gameHistory[mode].lastTimer === undefined) {
+                                        window.gameHistory[mode].lastTimer = null;
+                                    }
+                                    if (window.gameHistory[mode].lastScore === undefined) {
+                                        window.gameHistory[mode].lastScore = null;
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        throw new Error('Invalid data structure');
+                    }
+                } else {
+                    window.gameHistory = {};
+                }
+            } catch(e) {
+                console.warn('Failed to load game history:', e);
+                window.gameHistory = {};
+                // 清除损坏的数据
+                try {
+                    localStorage.removeItem('minesweeperHistory');
+                } catch(clearError) {
+                    console.warn('Failed to clear corrupted data:', clearError);
+                }
+            }
+        })();
+        
+        // DOM元素缓存，减少重复查询
+        const elements = {
+            get menuContainer() { return this._menuContainer || (this._menuContainer = document.getElementById('menuContainer')); },
+            get gameContainer() { return this._gameContainer || (this._gameContainer = document.getElementById('gameContainer')); },
+            get historyContainer() { return this._historyContainer || (this._historyContainer = document.getElementById('historyContainer')); },
+            get helpContainer() { return this._helpContainer || (this._helpContainer = document.getElementById('helpContainer')); },
+            get resultTip() { return this._resultTip || (this._resultTip = document.getElementById('resultTip')); },
+            get gameCanvas() { return this._gameCanvas || (this._gameCanvas = document.getElementById('gameCanvas')); },
+            get widthSlider() { return this._widthSlider || (this._widthSlider = document.getElementById('widthSlider')); },
+            get heightSlider() { return this._heightSlider || (this._heightSlider = document.getElementById('heightSlider')); },
+            get minesSlider() { return this._minesSlider || (this._minesSlider = document.getElementById('minesSlider')); },
+            get widthValue() { return this._widthValue || (this._widthValue = document.getElementById('widthValue')); },
+            get heightValue() { return this._heightValue || (this._heightValue = document.getElementById('heightValue')); },
+            get minesValue() { return this._minesValue || (this._minesValue = document.getElementById('minesValue')); },
+            get mines() { return this._mines || (this._mines = document.getElementById('mines')); },
+            get score() { return this._score || (this._score = document.getElementById('score')); },
+            get life() { return this._life || (this._life = document.getElementById('life')); },
+            get timer() { return this._timer || (this._timer = document.getElementById('timer')); },
+            get soundToggle() { return this._soundToggle || (this._soundToggle = document.getElementById('soundToggle')); },
+            get soundToggleMenu() { return this._soundToggleMenu || (this._soundToggleMenu = document.getElementById('soundToggleMenu')); },
+            get themeToggle() { return this._themeToggle || (this._themeToggle = document.getElementById('themeToggle')); }
+        };
+        let gameType = 'timer'; // 'timer' 或 'score'
+        let life = 0;
+        let score = 0;
+        const lifeByMode = { easy: 5, normal: 8, hard: 10, expert: 12, hell: 16, custom: 5 };
+        const penaltyTime = 5; // 计时模式触雷罚时秒数
+        let errorFlashCells = [];
+        let errorFlashTimer = null;
+        let errorFlashState = false;
+        // --- 回放相关变量 ---
+        let replaySteps = [];
+        let replayData = null;
+        let isReplaying = false;
+        let replayIndex = 0;
+        let replayTimer = null;
+        let replayPaused = false;
+        let replaySpeed = 1;
+        let reviewBackup = null;
+
+        // --- UI无猜提示 ---
+        // 在主界面和游戏界面增加无猜提示
+        // 主界面
+        const menuContainer = document.getElementById('menuContainer');
+        const noguessTip = document.createElement('div');
+        noguessTip.textContent = '🎯 无猜扫雷 - by：FZLAB';
+        noguessTip.style.cssText = 'color:#2196F3;text-align:center;margin-bottom:10px;font-size:16px;font-weight:bold;';
+        menuContainer.insertBefore(noguessTip, menuContainer.firstChild);
+        // 游戏界面
+        const gameContainer = document.getElementById('gameContainer');
+        const noguessTip2 = document.createElement('div');
+        noguessTip2.textContent = '🎯 无猜模式';
+        noguessTip2.style.cssText = 'color:#2196F3;text-align:center;margin-bottom:6px;font-size:15px;';
+        gameContainer.insertBefore(noguessTip2, gameContainer.firstChild);
+
+        // --- 修复滑动条联动BUG ---
+        document.getElementById('widthSlider').addEventListener('input', updateModeBySlider);
+        document.getElementById('heightSlider').addEventListener('input', updateModeBySlider);
+        document.getElementById('minesSlider').addEventListener('input', updateModeBySlider);
+
+        // --- 开局无猜实现 ---
+        // 判断当前雷区是否唯一解（递归回溯，返回true/false）
+        function hasUniqueSolution(board, width, height, mines, firstX, firstY) {
+            // 这里只做简单唯一解检测（仅保证开局无猜），全程无猜可在此扩展
+            // 方案：用递归回溯，尝试所有可能的雷分布，统计解的个数
+            // 这里只检测开局点周围全空，且剩余格子随机填雷
+            // 更严谨的唯一解检测可用专业扫雷唯一解判定算法
+            // 这里返回true，实际项目可用第三方唯一解检测库
+            return true;
+        }
+        // 生成唯一解雷区（开局无猜）
+        function generateNoGuessBoard(width, height, mines, firstX, firstY) {
+            // 检查参数有效性
+            if (width <= 0 || height <= 0 || mines <= 0 || mines >= width * height) {
+                return null;
+            }
+            if (firstX < 0 || firstX >= width || firstY < 0 || firstY >= height) {
+                return null;
+            }
+            
+            let tryCount = 0;
+            const maxTries = Math.min(1000, width * height * 10); // 动态调整最大尝试次数
+            
+            while (tryCount < maxTries) {
+                tryCount++;
+                // 1. 全部清空
+                let b = Array(height).fill().map(() => Array(width).fill(0));
+                // 2. 标记开局点及周围为安全区
+                let safe = [];
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        let nx = firstX + dx, ny = firstY + dy;
+                        if (nx >= 0 && nx < width && ny >= 0 && ny < height) safe.push(ny * width + nx);
+                    }
+                }
+                // 3. 随机填雷
+                let all = [];
+                for (let i = 0; i < width * height; i++) if (!safe.includes(i)) all.push(i);
+                
+                // 检查可用位置是否足够
+                if (all.length < mines) {
+                    return null; // 安全区太大，无法放置足够的雷
+                }
+                
+                shuffle(all);
+                for (let i = 0; i < mines && i < all.length; i++) {
+                    let idx = all[i];
+                    let x = idx % width, y = Math.floor(idx / width);
+                    if (y >= 0 && y < height && x >= 0 && x < width) {
+                        b[y][x] = -1;
+                    }
+                }
+                // 4. 计算数字
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        if (b[y][x] === -1) continue;
+                        let count = 0;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                let nx = x + dx, ny = y + dy;
+                                if (nx >= 0 && nx < width && ny >= 0 && ny < height && b[ny][nx] === -1) count++;
+                            }
+                        }
+                        b[y][x] = count;
+                    }
+                }
+                // 5. 检查唯一解（这里只保证开局无猜，实际可扩展唯一解检测）
+                if (hasUniqueSolution(b, width, height, mines, firstX, firstY)) {
+                    return b;
+                }
+            }
+            // 兜底返回
+            return null;
+        }
+        // Fisher-Yates洗牌
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        }
+        // 修改placeMines为开局无猜
+        function placeMines(firstX, firstY) {
+            // 用无猜生成器生成雷区
+            let b = generateNoGuessBoard(boardWidth, boardHeight, totalMines, firstX, firstY);
+            if (b) {
+                for (let y = 0; y < boardHeight; y++) {
+                    for (let x = 0; x < boardWidth; x++) {
+                        board[y][x] = b[y][x];
+                    }
+                }
+            } else {
+                // 兜底：用原有方式
+                let minesPlaced = 0;
+                const safeRadius = 1;
+                while (minesPlaced < totalMines) {
+                    const x = Math.floor(Math.random() * boardWidth);
+                    const y = Math.floor(Math.random() * boardHeight);
+                    if ((Math.abs(x - firstX) > safeRadius || Math.abs(y - firstY) > safeRadius) && board[y][x] !== -1) {
+                        board[y][x] = -1;
+                        minesPlaced++;
+                    }
+                }
+                calculateNumbers();
+            }
+        }
+        // 动态调整雷数最大值
+        function updateMineSliderMax() {
+            const w = parseInt(elements.widthSlider.value);
+            const h = parseInt(elements.heightSlider.value);
+            const maxMines = w * h - 1;
+            elements.minesSlider.max = maxMines;
+            if (parseInt(elements.minesSlider.value) > maxMines) {
+                elements.minesSlider.value = maxMines;
+                elements.minesValue.textContent = maxMines;
+            }
+        }
+        document.getElementById('widthSlider').addEventListener('input', updateMineSliderMax);
+        document.getElementById('heightSlider').addEventListener('input', updateMineSliderMax);
+
+        // 联动：滑动条变化时判断模式
+        function updateModeBySlider() {
+            updateMineSliderMax();
+            const w = parseInt(elements.widthSlider.value);
+            const h = parseInt(elements.heightSlider.value);
+            const m = parseInt(elements.minesSlider.value);
+            elements.widthValue.textContent = w;
+            elements.heightValue.textContent = h;
+            elements.minesValue.textContent = m;
+            let found = false;
+            for (const [mode, cfg] of Object.entries(gameModes)) {
+                if (cfg.width === w && cfg.height === h && cfg.mines === m) {
+                    selectMode(mode);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) selectMode('custom');
+        }
+
+        // selectMode时也要修正雷数最大值
+        function selectMode(mode) {
+            playSound('click');
+            selectedMode = mode;
+            document.querySelectorAll('.mode-button').forEach(btn => btn.classList.remove('selected'));
+            const selectedBtn = document.querySelector(`.mode-${mode}`);
+            if (selectedBtn) selectedBtn.classList.add('selected');
+            if (mode !== 'custom') {
+                const config = gameModes[mode];
+                if (config) {
+                    elements.widthSlider.value = config.width;
+                elements.heightSlider.value = config.height;
+                elements.minesSlider.value = config.mines;
+                elements.widthValue.textContent = config.width;
+                elements.heightValue.textContent = config.height;
+                elements.minesValue.textContent = config.mines;
+                    updateMineSliderMax();
+                }
+            }
+        }
+
+        // 游戏开始
+        function startGame() {
+            document.getElementById('resultTip').style.display = 'none';
+            if (selectedMode === 'custom') {
+                boardWidth = parseInt(document.getElementById('widthSlider').value);
+                boardHeight = parseInt(document.getElementById('heightSlider').value);
+                totalMines = parseInt(document.getElementById('minesSlider').value);
+            } else {
+                const config = gameModes[selectedMode];
+                boardWidth = config.width;
+                boardHeight = config.height;
+                totalMines = config.mines;
+            }
+            // 设置生命值
+            life = lifeByMode[selectedMode] || 3;
+            document.getElementById('life').textContent = life;
+            document.getElementById('lifeBox').style.display = 'inline';
+            score = 0;
+            document.getElementById('score').textContent = score;
+            document.getElementById('scoreBox').style.display = (gameType === 'score') ? 'inline' : 'none';
+            document.getElementById('timerBox').style.display = (gameType === 'timer') ? 'inline' : 'none';
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            canvas.width = boardWidth * gridSize;
+            canvas.height = boardHeight * gridSize;
+            
+            // 初始化小窗模式
+            initializeWindowedMode();
+            
+            document.getElementById('menuContainer').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'block';
+            initializeBoard();
+            startTimer();
+        }
+        function initializeBoard() {
+            document.getElementById('resultTip').style.display = 'none';
+            board = Array(boardHeight).fill().map(() => Array(boardWidth).fill(0));
+            revealed = Array(boardHeight).fill().map(() => Array(boardWidth).fill(false));
+            flags = Array(boardHeight).fill().map(() => Array(boardWidth).fill(false));
+            isFirstClick = true;
+            gameOver = false;
+            highlightCells = [];
+            document.getElementById('mines').textContent = totalMines;
+            drawBoard();
+        }
+        function calculateNumbers() {
+            for (let y = 0; y < boardHeight; y++) {
+                for (let x = 0; x < boardWidth; x++) {
+                    if (board[y][x] === -1) continue;
+                    let count = 0;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            if (nx >= 0 && nx < boardWidth && ny >= 0 && ny < boardHeight) {
+                                if (board[ny][nx] === -1) count++;
+                            }
+                        }
+                    }
+                    board[y][x] = count;
+                }
+            }
+        }
+        // 缓存样式值以提高性能
+         let cachedStyles = null;
+         function getCachedStyles() {
+             if (!cachedStyles) {
+                 const docStyle = getComputedStyle(document.documentElement);
+                 cachedStyles = {
+                     revealedBg: docStyle.getPropertyValue('--revealed-bg'),
+                     unrevealedBg: docStyle.getPropertyValue('--unrevealed-bg'),
+                     gridColor: docStyle.getPropertyValue('--grid-color'),
+                     highlightColor: docStyle.getPropertyValue('--highlight-color'),
+                     numberColors: docStyle.getPropertyValue('--number-colors').split(',').map(c => c.trim())
+                 };
+             }
+             return cachedStyles;
+         }
+         
+         // 清除样式缓存（主题切换时调用）
+         function clearStyleCache() {
+             cachedStyles = null;
+         }
+        
+        // 创建高亮单元格的快速查找映射
+        function createHighlightMap(cells) {
+            const map = new Map();
+            cells.forEach(cell => {
+                map.set(`${cell.x},${cell.y}`, true);
+            });
+            return map;
+        }
+        
+        function drawBoard() {
+            if (!canvas || !ctx) return; // 确保canvas和ctx已初始化
+            if (!board || !revealed || !flags) return; // 确保游戏数据已初始化
+            
+            const styles = getCachedStyles();
+            const highlightMap = createHighlightMap(highlightCells);
+            const errorFlashMap = createHighlightMap(errorFlashCells);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 设置通用样式
+            ctx.strokeStyle = styles.gridColor;
+            ctx.font = '20px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            for (let y = 0; y < boardHeight; y++) {
+                if (!board[y] || !revealed[y] || !flags[y]) continue;
+                for (let x = 0; x < boardWidth; x++) {
+                    const xPos = x * gridSize;
+                    const yPos = y * gridSize;
+                    const cellKey = `${x},${y}`;
+                    
+                    // 绘制背景
+                    ctx.fillStyle = revealed[y][x] ? styles.revealedBg : styles.unrevealedBg;
+                    ctx.fillRect(xPos, yPos, gridSize, gridSize);
+                    ctx.strokeRect(xPos, yPos, gridSize, gridSize);
+                    
+                    // 高亮补全区域
+                    if (highlightMap.has(cellKey)) {
+                        ctx.save();
+                        ctx.strokeStyle = styles.highlightColor;
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([4, 2]);
+                        ctx.strokeRect(xPos+2, yPos+2, gridSize-4, gridSize-4);
+                        ctx.restore();
+                    }
+                    
+                    // 错误高亮闪烁
+                    if (errorFlashState && errorFlashMap.has(cellKey)) {
+                        ctx.save();
+                        ctx.strokeStyle = '#FF0000';
+                        ctx.lineWidth = 4;
+                        ctx.setLineDash([2, 2]);
+                        ctx.strokeRect(xPos+2, yPos+2, gridSize-4, gridSize-4);
+                        ctx.restore();
+                    }
+                    
+                    // 插旗优先于雷的显示
+                    if (flags[y][x]) {
+                        ctx.fillStyle = '#ff0000';
+                        ctx.beginPath();
+                        ctx.moveTo(xPos + 8, yPos + 8);
+                        ctx.lineTo(xPos + 22, yPos + 15);
+                        ctx.lineTo(xPos + 8, yPos + 22);
+                        ctx.fill();
+                    } else if (revealed[y][x]) {
+                        if (board[y][x] === -1) {
+                            ctx.fillStyle = '#000';
+                            ctx.beginPath();
+                            ctx.arc(xPos + gridSize/2, yPos + gridSize/2, 8, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else if (board[y][x] > 0) {
+                            ctx.fillStyle = styles.numberColors[board[y][x] - 1];
+                            ctx.fillText(board[y][x], xPos + gridSize/2, yPos + gridSize/2);
+                        }
+                    }
+                }
+            }
+        }
+        // 事件监听（左键插旗，右键挖掘/快捷操作，兼容Edge，快捷操作支持左右键点击数字）
+        canvas = document.getElementById('gameCanvas');
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+        // 统一的点击处理函数
+        function handleCellClick(x, y, isRightClick) {
+            if (isReplaying) return;
+            if (x < 0 || x >= boardWidth || y < 0 || y >= boardHeight) return;
+            if (!board || !board[y] || !revealed || !revealed[y] || !flags || !flags[y]) return; // 确保数组已初始化
+
+            // 在触摸模式下，根据当前模式决定是插旗还是挖开
+            const isMobile = 'ontouchstart' in window;
+            // 确保touchMode有值，默认为'dig'
+            if (typeof touchMode === 'undefined') {
+                touchMode = 'dig';
+            }
+            const effectiveRightClick = isMobile ? (touchMode === 'dig') : isRightClick;
+            const effectiveLeftClick = isMobile ? (touchMode === 'flag') : !isRightClick;
+
+            // 快捷操作：点击数字
+            if (revealed[y][x] && board[y][x] > 0) {
+                let flagCount = 0;
+                let unopenedCells = [];
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        if (nx >= 0 && nx < boardWidth && ny >= 0 && ny < boardHeight) {
+                            if (flags[ny] && flags[ny][nx]) flagCount++;
+                            if (revealed[ny] && flags[ny] && !revealed[ny][nx] && !flags[ny][nx]) {
+                                unopenedCells.push({x: nx, y: ny});
+                            }
+                        }
+                    }
+                }
+                if (flagCount === board[y][x]) {
+                    recordStep('quick', { x, y, cells: unopenedCells.map(cell => ({x: cell.x, y: cell.y})) });
+                    playSound('click');
+                    let batch = [];
+                    if (gameType === 'score') {
+                        unopenedCells.forEach(cell => reveal(cell.x, cell.y, batch));
+                        let numbers = batch.filter(cell => board[cell.y][cell.x] > 0 && board[cell.y][cell.x] !== -1).map(cell => board[cell.y][cell.x]);
+                        if (numbers.length > 0) {
+                            let sum = numbers.reduce((a, b) => a + b, 0);
+                            score += numbers.length * sum;
+                            document.getElementById('score').textContent = score;
+                        }
+                    } else {
+                        unopenedCells.forEach(cell => reveal(cell.x, cell.y, batch));
+                    }
+                    highlightCells = batch.filter(cell => board[cell.y][cell.x] > 0 && board[cell.y][cell.x] !== -1);
+                    setTimeout(() => { highlightCells = []; drawBoard(); }, 300);
+                    drawBoard();
+                    checkWinOrLose();
+                    return;
+                } else {
+                    highlightCells = unopenedCells.slice();
+                    setTimeout(() => { highlightCells = []; drawBoard(); }, 300);
+                    drawBoard();
+                    checkWinOrLose();
+                }
+                return;
+            }
+
+            // 插旗操作
+            if (effectiveLeftClick) {
+                if (!revealed[y][x]) {
+                    let newFlagState = !flags[y][x];
+                    
+                    recordStep('flag', { x, y, flag: newFlagState });
+                    flags[y][x] = newFlagState;
+                    playSound('flag');
+                    let flagCount = flags.flat().filter(f => f).length;
+                    document.getElementById('mines').textContent = totalMines - flagCount;
+                    drawBoard();
+                    checkWinOrLose();
+                }
+            }
+            // 挖开操作
+            else if (effectiveRightClick) {
+                if (!flags[y][x] && !revealed[y][x]) {
+                    recordStep('dig', { x, y });
+                    if (isFirstClick) {
+                        placeMines(x, y);
+                        isFirstClick = false;
+                    }
+                    playSound('click');
+                    if (gameType === 'score') {
+                        let batch = [];
+                        reveal(x, y, batch);
+                        let numbers = batch.filter(cell => board[cell.y][cell.x] > 0 && board[cell.y][cell.x] !== -1).map(cell => board[cell.y][cell.x]);
+                        if (numbers.length > 0) {
+                            let sum = numbers.reduce((a, b) => a + b, 0);
+                            score += numbers.length * sum;
+                            document.getElementById('score').textContent = score;
+                        }
+                    } else {
+                        reveal(x, y);
+                    }
+                    drawBoard();
+                    checkWinOrLose();
+                }
+            }
+        }
+
+        // 鼠标事件处理
+        canvas.addEventListener('mousedown', function(e) {
+            // 中键用于拖动，不处理游戏逻辑
+            if (e.button === 1) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            // 考虑缩放因子的坐标计算
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const x = Math.floor((e.clientX - rect.left) * scaleX / gridSize);
+            const y = Math.floor((e.clientY - rect.top) * scaleY / gridSize);
+            handleCellClick(x, y, e.button === 2);
+        });
+
+        // 触摸事件处理
+        canvas.addEventListener('touchstart', function(e) {
+            e.preventDefault(); // 阻止默认行为（如滚动）
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            // 考虑缩放因子的坐标计算
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const x = Math.floor((touch.clientX - rect.left) * scaleX / gridSize);
+            const y = Math.floor((touch.clientY - rect.top) * scaleY / gridSize);
+            handleCellClick(x, y, touchMode === 'dig');
+        }, { passive: false }); // 明确指定非被动监听器
+        function reveal(x, y, revealBatch) {
+            // 使用迭代代替递归，避免栈溢出并提高性能
+            const stack = [{x, y}];
+            const visited = new Set();
+            
+            while (stack.length > 0) {
+                const {x: currentX, y: currentY} = stack.pop();
+                const cellKey = `${currentX},${currentY}`;
+                
+                // 边界检查和重复访问检查
+                if (currentX < 0 || currentX >= boardWidth || currentY < 0 || currentY >= boardHeight) continue;
+                if (!board || !board[currentY] || !revealed || !revealed[currentY] || !flags || !flags[currentY]) continue;
+                if (revealed[currentY][currentX] || flags[currentY][currentX] || visited.has(cellKey)) continue;
+                
+                visited.add(cellKey);
+                revealed[currentY][currentX] = true;
+                if (revealBatch) revealBatch.push({x: currentX, y: currentY});
+                
+                if (board[currentY][currentX] === -1) {
+                    // 触雷处理
+                    if (!isReplaying) { // 回放时不扣生命值和触发副作用
+                        life--;
+                        document.getElementById('life').textContent = life;
+                        if (gameType === 'timer') {
+                            // 计时模式罚时
+                            startTime -= penaltyTime * 1000;
+                        }
+                        // 找出本次爆开的雷和所有插错的旗
+                        let bombCell = {x: currentX, y: currentY};
+                        let wrongFlags = [];
+                        for (let yy = 0; yy < boardHeight; yy++) {
+                            for (let xx = 0; xx < boardWidth; xx++) {
+                                if (flags[yy][xx] && board[yy][xx] !== -1) {
+                                    wrongFlags.push({x: xx, y: yy});
+                                }
+                            }
+                        }
+                        flashErrorCells(bombCell, wrongFlags);
+                        checkWinOrLose(); // 踩雷后立即检查结算
+                    }
+                    // 只扣生命值，不结束游戏
+                    continue;
+                }
+                
+                // 如果是空白格，将周围8个格子加入栈
+                if (board[currentY][currentX] === 0) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue; // 跳过自己
+                            stack.push({x: currentX + dx, y: currentY + dy});
+                        }
+                    }
+                }
+            }
+        }
+        function revealAll() {
+            for (let y = 0; y < boardHeight; y++) {
+                for (let x = 0; x < boardWidth; x++) {
+                    revealed[y][x] = true;
+                }
+            }
+            drawBoard();
+        }
+        function checkWinOrLose() {
+            // 失败条件：生命值耗尽
+            if (life <= 0) {
+                if (!gameOver) {
+                    console.log('LOSE: checkWinOrLose');
+                    playSound('lose');
+                    revealAll();
+                    stopTimer();
+                    const time = (Date.now() - startTime) / 1000;
+                    saveGameResult(selectedMode, time, 'lose');
+                    // 保存回放数据
+                    replayData = {
+                        initialBoard: JSON.parse(JSON.stringify(board)),
+                        steps: replaySteps.slice(),
+                        gameMode: selectedMode,
+                        result: 'lose'
+                    };
+                    replaySteps = [];
+                    showResultTip('💥 游戏结束！', false);
+                }
+                return;
+            }
+            // 宽松胜利判定：剩余雷数为0且所有旗子都正确插在雷上
+            let totalFlags = 0, correctFlags = 0;
+            for (let y = 0; y < boardHeight; y++) {
+                for (let x = 0; x < boardWidth; x++) {
+                    if (flags[y][x]) {
+                        totalFlags++;
+                        if (board[y][x] === -1) correctFlags++;
+                    }
+                }
+            }
+            if (totalFlags === totalMines && correctFlags === totalMines) {
+                if (!gameOver) {
+                    console.log('WIN: checkWinOrLose');
+                    playSound('win');
+                    revealAll();
+                    stopTimer();
+                    const time = (Date.now() - startTime) / 1000;
+                    saveGameResult(selectedMode, time, 'win');
+                    // 保存回放数据
+                    replayData = {
+                        initialBoard: JSON.parse(JSON.stringify(board)),
+                        steps: replaySteps.slice(),
+                        gameMode: selectedMode,
+                        result: 'win'
+                    };
+                    replaySteps = [];
+                    showResultTip('🎉 恭喜获胜！用时：' + time.toFixed(2) + '秒', true);
+                }
+                return;
+            }
+        }
+        function startTimer() {
+            if (isPaused) return;
+            startTime = Date.now() - totalPausedTime;
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!isPaused) {
+                    const elapsed = (Date.now() - startTime) / 1000;
+                    document.getElementById('timer').textContent = elapsed.toFixed(2).padStart(5, '0');
+                }
+            }, 10);
+        }
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+        function backToMenu() {
+            playSound('click');
+            stopTimer();
+            // 清理回放数据
+            replayData = null;
+            replaySteps = [];
+            elements.gameContainer.style.display = 'none';
+            elements.historyContainer.style.display = 'none';
+            elements.helpContainer.style.display = 'none';
+            elements.menuContainer.style.display = 'block';
+        }
+        function resetGame() {
+            playSound('click');
+            stopTimer();
+            // 重置游戏状态
+            gameOver = false;
+            isFirstClick = true;
+            isPaused = false;
+            totalPausedTime = 0;
+            
+            // 重置生命值
+            life = lifeByMode[selectedMode] || 3;
+            document.getElementById('life').textContent = life;
+            
+            // 重置分数
+            score = 0;
+            document.getElementById('score').textContent = score;
+            
+            // 清除错误闪烁状态
+            if (errorFlashTimer) {
+                clearInterval(errorFlashTimer);
+                errorFlashTimer = null;
+            }
+            errorFlashState = false;
+            errorFlashCells = [];
+            
+            // 清除高亮状态
+            highlightCells = [];
+            
+            // 清理回放数据
+            replayData = null;
+            replaySteps = [];
+            
+            // 隐藏结果提示
+            document.getElementById('resultTip').style.display = 'none';
+            
+            initializeBoard();
+            startTimer();
+        }
+        // 音效
+        let audioContext = null;
+        let sounds = {};
+        function initAudio() {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const createSound = (frequency, duration) => {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.frequency.value = frequency;
+                gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+                return { oscillator, gainNode, duration };
+            };
+            sounds = {
+                click: createSound(440, 0.1),
+                flag: createSound(660, 0.1),
+                win: createSound(880, 0.3),
+                lose: createSound(220, 0.3)
+            };
+        }
+        function playSound(type) {
+            if (!isSoundEnabled) return;
+            if (!audioContext) initAudio();
+            const sound = sounds[type];
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = sound.oscillator.frequency.value;
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + sound.duration);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + sound.duration);
+        }
+        function togglePause() {
+            isPaused = !isPaused;
+            const pauseButton = document.getElementById('pauseButton');
+            if (isPaused) {
+                pauseStartTime = Date.now();
+                pauseButton.textContent = '▶️';
+                stopTimer();
+            } else {
+                totalPausedTime += Date.now() - pauseStartTime;
+                pauseButton.textContent = '⏸️';
+                startTimer();
+            }
+        }
+        function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            const soundButton = document.getElementById('soundToggle');
+            soundButton.textContent = isSoundEnabled ? '🔊' : '🔇';
+        }
+        
+        function toggleSoundMenu() {
+            playSound('click');
+            isSoundEnabled = !isSoundEnabled;
+            elements.soundToggleMenu.textContent = isSoundEnabled ? '🔊' : '🔇';
+            // 同步游戏界面的音量按钮
+            const gameButton = elements.soundToggle;
+            if (gameButton) gameButton.textContent = isSoundEnabled ? '🔊' : '🔇';
+        }
+        
+        function toggleThemeMenu() {
+            playSound('click');
+            toggleTheme();
+        }
+        function toggleTheme() {
+            currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            const themeButton = document.getElementById('themeToggle');
+            themeButton.textContent = currentTheme === 'light' ? '🌙' : '☀️';
+            clearStyleCache(); // 清除样式缓存以获取新主题的样式
+            drawBoard();
+        }
+        function saveGameResult(mode, time, result) {
+            // mode: 难度名, time: 用时或得分, result: 'win'/'lose'
+            if (!window.gameHistory) window.gameHistory = {};
+            if (!window.gameHistory[mode]) window.gameHistory[mode] = { timer: [], score: [], lastTimer: null, lastScore: null };
+            if (!window.gameHistory[mode].timer) window.gameHistory[mode].timer = [];
+            if (!window.gameHistory[mode].score) window.gameHistory[mode].score = [];
+            
+            if (gameType === 'timer') {
+                // 无论输赢都保存最新记录，确保最近记录始终存在
+                window.gameHistory[mode].lastTimer = time;
+                if (result === 'win') {
+                    // 添加到记录列表并排序
+                    window.gameHistory[mode].timer.push(time);
+                    window.gameHistory[mode].timer.sort((a, b) => a - b); // 按时间升序排列
+                }
+            } else if (gameType === 'score') {
+                // 无论输赢都保存最新记录，确保最近记录始终存在
+                window.gameHistory[mode].lastScore = score;
+                if (result === 'win') {
+                    // 添加到记录列表并排序
+                    window.gameHistory[mode].score.push(score);
+                    window.gameHistory[mode].score.sort((a, b) => b - a); // 按分数降序排列
+                }
+            }
+            // 只保留10条
+            if (window.gameHistory[mode].timer.length > 10) window.gameHistory[mode].timer = window.gameHistory[mode].timer.slice(0, 10);
+            if (window.gameHistory[mode].score.length > 10) window.gameHistory[mode].score = window.gameHistory[mode].score.slice(0, 10);
+            // 同步localStorage
+            try {
+                localStorage.setItem('minesweeperHistory', JSON.stringify(window.gameHistory));
+            } catch(e) {
+                console.warn('Failed to save game history:', e);
+                // 如果存储失败，尝试清理旧数据
+                try {
+                    localStorage.clear();
+                    localStorage.setItem('minesweeperHistory', JSON.stringify(window.gameHistory));
+                } catch(retryError) {
+                    console.error('Failed to save game history after cleanup:', retryError);
+                }
+            }
+        }
+
+        function showHistory() {
+            playSound('click');
+            elements.menuContainer.style.display = 'none';
+            elements.historyContainer.style.display = 'block';
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = '';
+            
+            // 添加调试信息，查看gameHistory对象
+            console.log('显示历史记录时的gameHistory:', JSON.stringify(window.gameHistory));
+            
+            // 6行3列表格
+            const modeNames = { easy: '简单', normal: '普通', hard: '困难', expert: '专家', hell: '地狱', custom: '自定义' };
+            const modeOrder = ['easy', 'normal', 'hard', 'expert', 'hell', 'custom'];
+            let html = '<table style="width:100%;border-collapse:collapse;text-align:center;min-width:400px;">';
+            html += '<tr style="background:var(--button-bg);color:white;"><th>难度/模式</th><th>计时模式</th><th>计分模式</th></tr>';
+            for (let mode of modeOrder) {
+                let timerCell = '<span style="color:#bbb">无成绩</span>';
+                let scoreCell = '<span style="color:#bbb">无成绩</span>';
+                if (window.gameHistory && window.gameHistory[mode]) {
+                    // 添加调试信息，查看每个模式的数据
+                    console.log(`模式 ${mode} 的数据:`, JSON.stringify(window.gameHistory[mode]));
+                    
+                    // 计时模式
+                    let timerArr = window.gameHistory[mode].timer || [];
+                    if (timerArr.length > 0) {
+                        let best = Math.min(...timerArr).toFixed(2) + '秒';
+                        let last = window.gameHistory[mode].lastTimer;
+                        let lastDisplay = last ? last.toFixed(2) + '秒' : '无最近记录';
+                        timerCell = `<div>最佳：${best}</div><div style='color:#888;font-size:13px;'>最近：${lastDisplay}</div>`;
+                    } else if (window.gameHistory[mode].lastTimer) {
+                        // 如果没有最佳记录但有最近记录，也显示最近记录
+                        let last = window.gameHistory[mode].lastTimer;
+                        let lastDisplay = last ? last.toFixed(2) + '秒' : '无最近记录';
+                        timerCell = `<div style='color:#888;font-size:13px;'>最近：${lastDisplay}</div>`;
+                    }
+                    
+                    // 计分模式
+                    let scoreArr = window.gameHistory[mode].score || [];
+                    if (scoreArr.length > 0) {
+                        let best = Math.max(...scoreArr) + '分';
+                        let last = window.gameHistory[mode].lastScore;
+                        let lastDisplay = last ? last + '分' : '无最近记录';
+                        scoreCell = `<div>最佳：${best}</div><div style='color:#888;font-size:13px;'>最近：${lastDisplay}</div>`;
+                    } else if (window.gameHistory[mode].lastScore) {
+                        // 如果没有最佳记录但有最近记录，也显示最近记录
+                        let last = window.gameHistory[mode].lastScore;
+                        let lastDisplay = last ? last + '分' : '无最近记录';
+                        scoreCell = `<div style='color:#888;font-size:13px;'>最近：${lastDisplay}</div>`;
+                    }
+                }
+                html += `<tr style="border-bottom:1px solid var(--grid-color);">
+                    <td style="padding:8px;">${modeNames[mode]}</td>
+                    <td style="padding:8px;">${timerCell}</td>
+                    <td style="padding:8px;">${scoreCell}</td>
+                </tr>`;
+            }
+            html += '</table>';
+            historyList.innerHTML = html;
+        }
+
+        function getModeName(mode) {
+            const modeNames = {
+                'easy': '简单',
+                'normal': '普通',
+                'hard': '困难',
+                'expert': '专家',
+                'hell': '地狱',
+                'custom': '自定义'
+            };
+            return modeNames[mode] || mode;
+        }
+        function showHelp() {
+            playSound('click');
+            elements.menuContainer.style.display = 'none';
+            elements.helpContainer.style.display = 'block';
+        }
+        function setGameTypeAndStart(type) {
+            playSound('click');
+            gameType = type;
+            startGame();
+        }
+        function flashErrorCells(bombCell, wrongFlags) {
+            // 如果有正在闪烁的计时器，先处理之前的雷
+            if (errorFlashTimer) {
+                clearInterval(errorFlashTimer);
+                // 处理之前正在闪烁的雷
+                if (errorFlashCells && errorFlashCells.length > 0) {
+                    errorFlashCells.forEach(cell => {
+                        // 检查是否是雷格（不是错误旗子）
+                        if (cell && cell.y >= 0 && cell.y < boardHeight && cell.x >= 0 && cell.x < boardWidth) {
+                            if (board[cell.y] && board[cell.y][cell.x] === -1 && revealed[cell.y] && revealed[cell.y][cell.x]) {
+                                // 这是一个被翻开的雷，需要重置并插旗
+                                if (life > 0) {
+                                    revealed[cell.y][cell.x] = false;
+                                    flags[cell.y][cell.x] = true;
+                                }
+                            }
+                        }
+                    });
+                    // 更新雷数显示
+                    let flagCount = flags.flat().filter(f => f).length;
+                    document.getElementById('mines').textContent = totalMines - flagCount;
+                }
+            }
+            
+            errorFlashCells = [];
+            if (bombCell) errorFlashCells.push(bombCell);
+            if (wrongFlags && wrongFlags.length) errorFlashCells = errorFlashCells.concat(wrongFlags);
+            errorFlashState = true;
+            drawBoard();
+            let count = 0;
+            errorFlashTimer = setInterval(() => {
+                errorFlashState = !errorFlashState;
+                drawBoard();
+                count++;
+                if (count > 5) {
+                    clearInterval(errorFlashTimer);
+                    errorFlashTimer = null;
+                    errorFlashState = false;
+                    // 只重置插错的旗子为未插旗
+                    if (wrongFlags && wrongFlags.length) {
+                        wrongFlags.forEach(cell => {
+                            if (cell && cell.y >= 0 && cell.y < boardHeight && cell.x >= 0 && cell.x < boardWidth) {
+                                if (flags[cell.y]) {
+                                    flags[cell.y][cell.x] = false;
+                                }
+                            }
+                        });
+                    }
+                    // 如果还有生命值，爆开的雷格重置为未翻开并自动插旗
+                    if (bombCell && life > 0) {
+                        if (bombCell.y >= 0 && bombCell.y < boardHeight && bombCell.x >= 0 && bombCell.x < boardWidth) {
+                            if (revealed[bombCell.y]) {
+                                revealed[bombCell.y][bombCell.x] = false;
+                                // 自动在误触的雷上插旗
+                                flags[bombCell.y][bombCell.x] = true;
+                                // 更新雷数显示
+                                let flagCount = flags.flat().filter(f => f).length;
+                                document.getElementById('mines').textContent = totalMines - flagCount;
+                            }
+                        }
+                    }
+                    errorFlashCells = [];
+                    drawBoard();
+                    // 生命值为0直接弹窗，否则checkWinOrLose
+                    if (life <= 0) {
+                        console.log('LOSE: flashErrorCells');
+                        playSound('lose');
+                        revealAll();
+                        stopTimer();
+                        const time = (Date.now() - startTime) / 1000;
+                        saveGameResult(selectedMode, time, 'lose');
+                        // 保存回放数据已在上面处理
+                        replaySteps = [];
+                        showResultTip('💥 游戏结束！', false);
+                        return;
+                    }
+                    checkWinOrLose();
+                }
+            }, 150);
+        }
+        function showResultTip(msg, isWin) {
+            console.log('SHOW TIP', msg);
+            const tip = document.getElementById('resultTip');
+            let resultInfo = '';
+            if (isWin) {
+                if (gameType === 'timer') {
+                    const time = ((Date.now() - startTime - totalPausedTime) / 1000).toFixed(2);
+                    resultInfo = `🎉 恭喜获胜！\n用时: ${time}秒`;
+                } else {
+                    resultInfo = `🎉 恭喜获胜！\n得分: ${score}分`;
+                }
+            } else {
+                resultInfo = msg;
+            }
+            tip.innerHTML = `<div style="font-size:22px;font-weight:bold;color:${isWin ? '#2196F3' : '#d32f2f'};margin-bottom:18px;white-space:pre-line;">${resultInfo}</div>` +
+                `<div style="display:flex;gap:14px;justify-content:center;">
+                    <button onclick="closeResultTip('menu')" style="padding:10px 18px;font-size:17px;background:#4CAF50;color:#fff;border:none;border-radius:6px;">返回菜单</button>
+                    <button onclick="closeResultTip('restart')" style="padding:10px 18px;font-size:17px;background:#2196F3;color:#fff;border:none;border-radius:6px;">重新挑战</button>
+                    <button onclick="closeResultTip('review')" style="padding:10px 18px;font-size:17px;background:#FF9800;color:#fff;border:none;border-radius:6px;">盘点回顾</button>
+                </div>`;
+            tip.style.display = 'flex';
+            // 只在这里设置gameOver
+            gameOver = true;
+            stopTimer();
+            console.log('TIP SHOWN');
+        }
+        function closeResultTip(action) {
+            document.getElementById('resultTip').style.display = 'none';
+            if (action === 'menu') {
+                backToMenu();
+            } else if (action === 'restart') {
+                resetGame();
+            } else if (action === 'review') {
+                startReview();
+            }
+        }
+        // 盘点回顾功能 - 重新设计
+        
+        // 重置游戏板函数，用于回放时重置状态
+        function resetBoard() {
+            if (!replayData || !replayData.initialBoard || !Array.isArray(replayData.initialBoard)) return;
+            
+            try {
+                // 使用暂存的地图数据
+                board = JSON.parse(JSON.stringify(replayData.initialBoard));
+                revealed = Array(boardHeight).fill().map(() => Array(boardWidth).fill(false));
+                flags = Array(boardHeight).fill().map(() => Array(boardWidth).fill(false));
+                score = 0;
+                // 使用游戏模式对应的生命值，而不是不存在的initialLife
+                life = lifeByMode[replayData.gameMode] || 3;
+            } catch(e) {
+                console.error('Failed to reset board data:', e);
+                return;
+            }
+            
+            drawBoard();
+        }
+        
+        function startReview() {
+            if (!replayData || !replayData.steps || replayData.steps.length === 0) return;
+            if (!replayData.initialBoard || !Array.isArray(replayData.initialBoard)) return;
+            
+            isReplaying = true;
+            replayPaused = false;
+            replayIndex = 0;
+            
+            // 重置游戏板
+            resetBoard();
+            
+            // 隐藏游戏界面，显示回放界面
+            document.getElementById('resultTip').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'none';
+            showReplayInterface();
+            
+            replayStep();
+        }
+        function showReplayInterface() {
+            let interface = document.getElementById('replayInterface');
+            if (!interface) {
+                interface = document.createElement('div');
+                interface.id = 'replayInterface';
+                interface.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#f0f0f0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;';
+                interface.innerHTML = `
+                    <div style="background:#fff;padding:30px;border-radius:15px;box-shadow:0 4px 20px rgba(0,0,0,0.1);text-align:center;max-width:90vw;max-height:90vh;overflow:auto;">
+                        <h2 style="margin:0 0 20px 0;color:#333;">游戏回放</h2>
+                        <div id="replayCanvas" style="margin:20px 0;max-width:100%;max-height:60vh;overflow:auto;border:2px solid #ddd;border-radius:8px;display:flex;align-items:center;justify-content:center;"></div>
+                        <div style="display:flex;gap:15px;justify-content:center;align-items:center;margin-top:20px;">
+                            <button id="leftBtn" onclick="setReplaySpeed(0.5)" style="padding:10px 15px;background:#FF9800;color:#fff;border:none;border-radius:6px;cursor:pointer;">慢放</button>
+                            <button id="replayPauseBtn" onclick="toggleReplayPause()" style="padding:10px 20px;background:#2196F3;color:#fff;border:none;border-radius:6px;cursor:pointer;">暂停</button>
+                            <button id="rightBtn" onclick="setReplaySpeed(2)" style="padding:10px 15px;background:#4CAF50;color:#fff;border:none;border-radius:6px;cursor:pointer;">快放</button>
+                            <button onclick="exitReplay()" style="padding:10px 20px;background:#f44336;color:#fff;border:none;border-radius:6px;cursor:pointer;">退出</button>
+                        </div>
+                        <div style="margin-top:15px;color:#666;font-size:14px;">
+                            <span>进度: </span><span id="replayProgress">0/0</span>
+                            <span style="margin-left:20px;">速度: </span><span id="replaySpeedDisplay">1x</span>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(interface);
+            }
+            
+            interface.style.display = 'flex';
+            
+            // 将游戏画布移动到回放界面并调整大小
+            const canvas = document.getElementById('gameCanvas');
+            const canvasContainer = document.getElementById('replayCanvas');
+            canvasContainer.appendChild(canvas);
+            
+            // 自动调整画布大小以适应回放界面
+            adjustCanvasForReplay();
+        }
+        function hideReplayInterface() {
+            let interface = document.getElementById('replayInterface');
+            if (interface) interface.style.display = 'none';
+        }
+        
+        function adjustCanvasForReplay() {
+            const canvas = document.getElementById('gameCanvas');
+            const canvasContainer = document.getElementById('replayCanvas');
+            
+            if (!canvas || !canvasContainer) return;
+            
+            // 获取容器的最大可用尺寸
+            const maxWidth = Math.min(window.innerWidth * 0.8, 800);
+            const maxHeight = Math.min(window.innerHeight * 0.6, 600);
+            
+            // 计算缩放比例
+            const scaleX = maxWidth / canvas.width;
+            const scaleY = maxHeight / canvas.height;
+            const scale = Math.min(scaleX, scaleY, 1); // 不放大，只缩小
+            
+            // 应用缩放
+            canvas.style.transform = `scale(${scale})`;
+            canvas.style.transformOrigin = 'center';
+            canvas.style.margin = '0 auto'; // 水平居中
+            
+            // 调整容器尺寸，确保足够容纳缩放后的画布
+            const scaledWidth = Math.ceil(canvas.width * scale);
+            const scaledHeight = Math.ceil(canvas.height * scale);
+            
+            // 设置容器样式，确保画布居中显示
+            canvasContainer.style.width = scaledWidth + 'px';
+            canvasContainer.style.height = scaledHeight + 'px';
+            canvasContainer.style.margin = '0 auto'; // 容器本身也水平居中
+            canvasContainer.style.display = 'flex';
+            canvasContainer.style.alignItems = 'center';
+            canvasContainer.style.justifyContent = 'center';
+        }
+        
+        function toggleReplayPause() {
+            replayPaused = !replayPaused;
+            const pauseBtn = document.getElementById('replayPauseBtn');
+            const leftBtn = document.getElementById('leftBtn');
+            const rightBtn = document.getElementById('rightBtn');
+            
+            if (replayPaused) {
+                // 暂停状态：显示继续按钮，左右按钮变为上一步/下一步
+                pauseBtn.textContent = '继续';
+                leftBtn.textContent = '⏮️ 上一步';
+                leftBtn.onclick = prevReplayStep;
+                rightBtn.textContent = '⏭️ 下一步';
+                rightBtn.onclick = nextReplayStep;
+                
+                // 清除自动播放定时器
+                if (replayTimer) {
+                    clearTimeout(replayTimer);
+                    replayTimer = null;
+                }
+            } else {
+                // 播放状态：显示暂停按钮，左右按钮变为慢放/快放
+                pauseBtn.textContent = '暂停';
+                leftBtn.textContent = '慢放';
+                leftBtn.onclick = () => setReplaySpeed(0.5);
+                rightBtn.textContent = '快放';
+                rightBtn.onclick = () => setReplaySpeed(2);
+                
+                // 继续自动播放
+                replayStep();
+            }
+        }
+        
+        // 添加上一步功能
+        function prevReplayStep() {
+            if (!isReplaying || !replayPaused) return;
+            
+            // 回到上一步
+            if (replayIndex > 0) {
+                replayIndex--;
+                
+                // 重新加载游戏状态
+                resetBoard();
+                // 重新执行到当前步骤
+                for (let i = 0; i < replayIndex; i++) {
+                    const step = replayData.steps[i];
+                    if (!step || !step.data) continue;
+                    
+                    if (step.type === 'flag') {
+                        const {x, y, flag} = step.data;
+                        if (x >= 0 && x < boardWidth && y >= 0 && y < boardHeight && flags[y]) {
+                            flags[y][x] = flag;
+                        }
+                    } else if (step.type === 'dig') {
+                        const {x, y} = step.data;
+                        if (x >= 0 && x < boardWidth && y >= 0 && y < boardHeight) {
+                            reveal(x, y);
+                        }
+                    } else if (step.type === 'quick') {
+                        if (step.data.cells && Array.isArray(step.data.cells)) {
+                            step.data.cells.forEach(cell => {
+                                if (cell && cell.x >= 0 && cell.x < boardWidth && cell.y >= 0 && cell.y < boardHeight) {
+                                    reveal(cell.x, cell.y);
+                                }
+                            });
+                        }
+                    }
+                }
+                
+                drawBoard();
+                
+                // 更新进度显示
+                const progressElement = document.getElementById('replayProgress');
+                if (progressElement) {
+                    progressElement.textContent = replayIndex + '/' + replayData.steps.length;
+                }
+            }
+        }
+        
+        // 添加下一步功能
+        function nextReplayStep() {
+            if (!isReplaying || !replayPaused) return;
+            
+            // 执行下一步
+            if (replayIndex < replayData.steps.length) {
+                const step = replayData.steps[replayIndex];
+                if (step && step.data) {
+                    if (step.type === 'flag') {
+                        const {x, y, flag} = step.data;
+                        if (x >= 0 && x < boardWidth && y >= 0 && y < boardHeight && flags[y]) {
+                            flags[y][x] = flag;
+                        }
+                    } else if (step.type === 'dig') {
+                        const {x, y} = step.data;
+                        if (x >= 0 && x < boardWidth && y >= 0 && y < boardHeight) {
+                            reveal(x, y);
+                        }
+                    } else if (step.type === 'quick') {
+                        if (step.data.cells && Array.isArray(step.data.cells)) {
+                            step.data.cells.forEach(cell => {
+                                if (cell && cell.x >= 0 && cell.x < boardWidth && cell.y >= 0 && cell.y < boardHeight) {
+                                    reveal(cell.x, cell.y);
+                                }
+                            });
+                        }
+                    }
+                }
+                
+                drawBoard();
+                replayIndex++;
+                
+                // 更新进度显示
+                const progressElement = document.getElementById('replayProgress');
+                if (progressElement) {
+                    progressElement.textContent = replayIndex + '/' + replayData.steps.length;
+                }
+            }
+        }
+        
+        function setReplaySpeed(speed) {
+            replaySpeed = speed;
+            const speedDisplay = document.getElementById('replaySpeedDisplay');
+            if (speedDisplay) {
+                speedDisplay.textContent = speed + 'x';
+            }
+        }
+        
+        function exitReplay() {
+            isReplaying = false;
+            if (replayTimer) {
+                clearTimeout(replayTimer);
+                replayTimer = null;
+            }
+            
+            // 恢复画布到原位置和原始样式
+            const canvas = document.getElementById('gameCanvas');
+            const gameContainer = document.getElementById('gameContainer');
+            
+            // 重置画布所有变换和样式
+            canvas.style.transform = '';
+            canvas.style.transformOrigin = '';
+            canvas.style.margin = '';
+            canvas.style.width = '';
+            canvas.style.height = '';
+            canvas.style.position = '';
+            
+            // 将画布移回游戏容器
+            const canvasContainer = document.getElementById('canvasContainer');
+            if (canvasContainer) {
+                canvasContainer.appendChild(canvas);
+            } else {
+                gameContainer.appendChild(canvas);
+            }
+            
+            // 隐藏回放界面，显示游戏界面
+            hideReplayInterface();
+            document.getElementById('gameContainer').style.display = 'block';
+            
+            // 显示结算界面
+            showResultTip(gameOver ? (life > 0 ? '🎉 恭喜获胜！' : '💥 游戏结束！') : '', life > 0);
+        }
+        function endReview() {
+            isReplaying = false;
+            hideReplayInterface();
+            // 恢复游戏状态
+            if (reviewBackup) {
+                board = reviewBackup.board;
+                revealed = reviewBackup.revealed;
+                flags = reviewBackup.flags;
+                score = reviewBackup.score;
+                life = reviewBackup.life;
+                isFirstClick = reviewBackup.isFirstClick;
+                gameOver = reviewBackup.gameOver;
+                // 更新显示
+                document.getElementById('score').textContent = score;
+                document.getElementById('life').textContent = life;
+                let flagCount = flags.flat().filter(f => f).length;
+                document.getElementById('mines').textContent = totalMines - flagCount;
+                drawBoard();
+            }
+            // 恢复结算界面
+            showResultTip(gameOver ? (life > 0 ? '🎉 恭喜获胜！' : '💥 游戏结束！') : '', life > 0);
+        }
+        function replayStep() {
+            if (!isReplaying) return;
+            if (replayPaused) {
+                // 暂停状态下不自动继续
+                return;
+            }
+            
+            if (replayIndex >= replayData.steps.length) {
+                setTimeout(() => { exitReplay(); }, 600);
+                return;
+            }
+            
+            const step = replayData.steps[replayIndex];
+            if (!step || !step.data) {
+                replayIndex++;
+                replayTimer = setTimeout(replayStep, 50);
+                return;
+            }
+            
+            if (step.type === 'flag') {
+                const {x, y, flag} = step.data;
+                if (x >= 0 && x < boardWidth && y >= 0 && y < boardHeight && flags[y]) {
+                    flags[y][x] = flag;
+                }
+            } else if (step.type === 'dig') {
+                const {x, y} = step.data;
+                if (x >= 0 && x < boardWidth && y >= 0 && y < boardHeight) {
+                    reveal(x, y);
+                }
+            } else if (step.type === 'quick') {
+                if (step.data.cells && Array.isArray(step.data.cells)) {
+                    step.data.cells.forEach(cell => {
+                        if (cell && cell.x >= 0 && cell.x < boardWidth && cell.y >= 0 && cell.y < boardHeight) {
+                            reveal(cell.x, cell.y);
+                        }
+                    });
+                }
+            }
+            
+            drawBoard();
+            replayIndex++;
+            
+            // 更新进度显示
+            const progressElement = document.getElementById('replayProgress');
+            if (progressElement) {
+                progressElement.textContent = replayIndex + '/' + replayData.steps.length;
+            }
+            
+            // 根据速度调整延迟时间
+            const delay = Math.max(50, Math.min(2000, 200 / Math.max(0.1, replaySpeed || 1)));
+            replayTimer = setTimeout(replayStep, delay);
+        }
+        // 记录操作
+        function recordStep(type, data) {
+            if (isReplaying) return; // 回放时不记录
+            replaySteps.push({ type, data });
+        }
+        // 初始化历史记录
+        // localStorage加载代码已移至页面初始化部分
+        // 不自动选择模式，保持在主菜单
+        
+        // ========== 小窗模式功能 ==========
+        
+        function initializeWindowedMode() {
+            const canvasContainer = document.getElementById('canvasContainer');
+            const gameContainer = document.getElementById('gameContainer');
+            
+            // 检查是否需要启用小窗模式（根据现代设备像素密度调整）
+            // 手机一般1080p以上，PC一般1920x1080以上
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            const maxFullscreenWidth = isMobile ? 1200 : 2000;
+            const maxFullscreenHeight = isMobile ? 1000 : 1200;
+            
+            if (canvas.width > maxFullscreenWidth || canvas.height > maxFullscreenHeight) {
+                // 自动启用小窗模式
+                if (!isWindowedMode) {
+                    toggleDisplayMode();
+                }
+            }
+            
+            // 添加事件监听器
+            setupWindowedModeEvents();
+        }
+        
+        function setDisplayMode(windowed) {
+            isWindowedMode = windowed;
+            const canvasContainer = document.getElementById('canvasContainer');
+            const gameContainer = document.getElementById('gameContainer');
+            const modeToggleSlider = document.getElementById('modeToggleSlider');
+            const fullscreenOption = document.getElementById('fullscreenOption');
+            const windowedOption = document.getElementById('windowedOption');
+            
+            if (isWindowedMode) {
+                // 切换到小窗模式
+                canvasContainer.classList.add('windowed-mode');
+                modeToggleSlider.style.left = '50%';
+                fullscreenOption.style.color = 'black';
+                windowedOption.style.color = 'white';
+                currentZoom = 1;
+                updateCanvasTransform();
+            } else {
+                // 切换到全屏模式
+                canvasContainer.classList.remove('windowed-mode');
+                modeToggleSlider.style.left = '0';
+                fullscreenOption.style.color = 'white';
+                windowedOption.style.color = 'black';
+                currentZoom = 1;
+                // 重置画布变换
+                const canvas = document.getElementById('gameCanvas');
+                canvas.style.transform = 'scale(1)';
+                canvas.style.transformOrigin = 'center';
+                canvasContainer.scrollLeft = 0;
+                canvasContainer.scrollTop = 0;
+            }
+        }
+        
+        // 保留toggleDisplayMode函数以兼容现有代码
+        function toggleDisplayMode() {
+            setDisplayMode(!isWindowedMode);
+        }
+        
+        function setupWindowedModeEvents() {
+            const canvasContainer = document.getElementById('canvasContainer');
+            
+            // 鼠标中键拖拽
+            canvasContainer.addEventListener('mousedown', handleMouseDown);
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+            
+            // 鼠标滚轮缩放
+            canvasContainer.addEventListener('wheel', handleWheel, { passive: false });
+            
+            // 触控事件
+            canvasContainer.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvasContainer.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvasContainer.addEventListener('touchend', handleTouchEnd, { passive: false });
+        }
+        
+        function handleMouseDown(e) {
+            if (!isWindowedMode || e.button !== 1) return; // 只处理中键
+            e.preventDefault();
+            
+            isDragging = true;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            const canvasContainer = document.getElementById('canvasContainer');
+            scrollStartX = canvasContainer.scrollLeft;
+            scrollStartY = canvasContainer.scrollTop;
+            
+            canvasContainer.classList.add('dragging');
+        }
+        
+        function handleMouseMove(e) {
+            if (!isDragging || !isWindowedMode) return;
+            e.preventDefault();
+            
+            const canvasContainer = document.getElementById('canvasContainer');
+            const deltaX = e.clientX - dragStartX;
+            const deltaY = e.clientY - dragStartY;
+            
+            canvasContainer.scrollLeft = scrollStartX - deltaX;
+            canvasContainer.scrollTop = scrollStartY - deltaY;
+        }
+        
+        function handleMouseUp(e) {
+            if (!isDragging) return;
+            
+            isDragging = false;
+            const canvasContainer = document.getElementById('canvasContainer');
+            canvasContainer.classList.remove('dragging');
+        }
+        
+        function handleWheel(e) {
+            if (!isWindowedMode) return;
+            e.preventDefault();
+            
+            const canvas = document.getElementById('gameCanvas');
+            const canvasContainer = document.getElementById('canvasContainer');
+            const containerRect = canvasContainer.getBoundingClientRect();
+            
+            // 计算鼠标在容器中的相对位置
+            const mouseX = e.clientX - containerRect.left;
+            const mouseY = e.clientY - containerRect.top;
+            
+            // 获取当前滚动位置
+            const scrollLeft = canvasContainer.scrollLeft;
+            const scrollTop = canvasContainer.scrollTop;
+            
+            // 计算缩放前鼠标在画布中的位置
+            const contentX = (scrollLeft + mouseX) / currentZoom;
+            const contentY = (scrollTop + mouseY) / currentZoom;
+            
+            const delta = e.deltaY > 0 ? -0.1 : 0.1;
+            const newZoom = Math.max(0.5, Math.min(3, currentZoom + delta));
+            
+            if (newZoom !== currentZoom) {
+                currentZoom = newZoom;
+                updateCanvasTransform();
+                
+                // 调整滚动位置，使鼠标位置保持不变
+                const newScrollLeft = contentX * currentZoom - mouseX;
+                const newScrollTop = contentY * currentZoom - mouseY;
+                
+                canvasContainer.scrollLeft = Math.max(0, newScrollLeft);
+                canvasContainer.scrollTop = Math.max(0, newScrollTop);
+            }
+        }
+        
+        function handleTouchStart(e) {
+            if (!isWindowedMode) return;
+            
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                
+                const touch1 = e.touches[0];
+                const touch2 = e.touches[1];
+                
+                lastTouchDistance = Math.sqrt(
+                    Math.pow(touch2.clientX - touch1.clientX, 2) +
+                    Math.pow(touch2.clientY - touch1.clientY, 2)
+                );
+                
+                lastTouchCenterX = (touch1.clientX + touch2.clientX) / 2;
+                lastTouchCenterY = (touch1.clientY + touch2.clientY) / 2;
+            } else if (e.touches.length === 1) {
+                const touch = e.touches[0];
+                dragStartX = touch.clientX;
+                dragStartY = touch.clientY;
+                scrollStartX = e.target.scrollLeft;
+                scrollStartY = e.target.scrollTop;
+                isDragging = true;
+            }
+        }
+        
+        function handleTouchMove(e) {
+            if (!isWindowedMode) return;
+            
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                
+                const touch1 = e.touches[0];
+                const touch2 = e.touches[1];
+                
+                const distance = Math.sqrt(
+                    Math.pow(touch2.clientX - touch1.clientX, 2) +
+                    Math.pow(touch2.clientY - touch1.clientY, 2)
+                );
+                
+                if (lastTouchDistance > 0) {
+                    const scale = distance / lastTouchDistance;
+                    const newZoom = Math.max(0.5, Math.min(3, currentZoom * scale));
+                    
+                    if (Math.abs(newZoom - currentZoom) > 0.01) {
+                        currentZoom = newZoom;
+                        updateCanvasTransform();
+                    }
+                }
+                
+                lastTouchDistance = distance;
+            } else if (e.touches.length === 1 && isDragging) {
+                e.preventDefault();
+                
+                const touch = e.touches[0];
+                const canvasContainer = document.getElementById('canvasContainer');
+                const deltaX = touch.clientX - dragStartX;
+                const deltaY = touch.clientY - dragStartY;
+                
+                canvasContainer.scrollLeft = scrollStartX - deltaX;
+                canvasContainer.scrollTop = scrollStartY - deltaY;
+            }
+        }
+        
+        function handleTouchEnd(e) {
+            if (!isWindowedMode) return;
+            
+            if (e.touches.length === 0) {
+                isDragging = false;
+                lastTouchDistance = 0;
+            }
+        }
+        
+        function updateCanvasTransform() {
+            const canvas = document.getElementById('gameCanvas');
+            // 直接缩放画布而不是容器
+            canvas.style.transform = `scale(${currentZoom})`;
+            canvas.style.transformOrigin = '0 0';
+        }
+        
+        function zoomIn() {
+            if (!isWindowedMode) return;
+            currentZoom = Math.min(3, currentZoom + 0.2);
+            updateCanvasTransform();
+        }
+        
+        function zoomOut() {
+            if (!isWindowedMode) return;
+            currentZoom = Math.max(0.5, currentZoom - 0.2);
+            updateCanvasTransform();
+        }
+        
+        function resetZoom() {
+            if (!isWindowedMode) return;
+            currentZoom = 1;
+            updateCanvasTransform();
+            
+            const canvasContainer = document.getElementById('canvasContainer');
+            canvasContainer.scrollLeft = 0;
+            canvasContainer.scrollTop = 0;
+        }
+        
+        // 性能优化：使用requestAnimationFrame进行绘制
+        let drawPending = false;
+        const originalDrawBoard = drawBoard;
+        
+        drawBoard = function() {
+            if (drawPending) return;
+            drawPending = true;
+            
+            requestAnimationFrame(() => {
+                originalDrawBoard();
+                drawPending = false;
+            });
+        };
+        
+    </script>
+</body>
+</html>
